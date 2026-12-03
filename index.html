@@ -378,6 +378,12 @@
   .comment-bubble .c-head{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--text-secondary);margin-bottom:4px;}
   .comment-bubble .c-body{font-size:13px;white-space:pre-wrap;}
   .comment-bubble.mine{border-color:var(--accent);}
+  .comment-bubble .c-head .c-when{display:flex;gap:8px;align-items:center;flex-shrink:0;}
+  .comment-bubble .c-edited{font-style:italic;cursor:help;}
+  .comment-bubble .c-edit-btn{background:none;border:none;padding:0;font-size:11px;color:var(--accent);cursor:pointer;text-decoration:underline;}
+  .comment-bubble .c-edit-btn:hover{opacity:.8;}
+  .comment-bubble .c-edit-box{width:100%;min-height:60px;font-size:13px;box-sizing:border-box;}
+  .comment-bubble .c-edit-actions{display:flex;gap:6px;margin-top:6px;align-items:center;}
   .comment-attachments{display:flex;flex-direction:column;gap:4px;margin-top:6px;}
   .comment-attachments.no-text{margin-top:0;}
 
@@ -2531,8 +2537,43 @@ function buildCommentText(text, attachments){
   }
   return base;
 }
-function parseCommentAttachments(commentText){
+/* ---- Comment edit record ----
+   When an author edits their own comment, the ISO time of every edit is
+   appended to the end of "Comment Text" after EDIT_MARKER (again, no new
+   SharePoint column needed). The original "Comment Date" never changes, so
+   the comment keeps its place in the thread; the edit times are shown as
+   "edited <date>" with the full edit history in the hover tooltip. */
+const EDIT_MARKER = '\n__EDITS_JSON__:';
+const MAX_EDIT_RECORDS = 20;
+function splitEditRecord(commentText){
   const raw = String(commentText||'');
+  const idx = raw.lastIndexOf(EDIT_MARKER);
+  if(idx === -1) return { body: raw, edits: [] };
+  let edits = [];
+  try{
+    const parsed = JSON.parse(raw.slice(idx + EDIT_MARKER.length));
+    if(Array.isArray(parsed)) edits = parsed.filter(x => typeof x === 'string');
+  }catch(e){ edits = []; }
+  return { body: raw.slice(0, idx), edits };
+}
+function commentEditTimes(commentText){ return splitEditRecord(commentText).edits; }
+function buildEditedCommentText(newText, existingCommentText){
+  const prev = splitEditRecord(existingCommentText);
+  const attachments = parseCommentAttachments(prev.body).attachments;
+  const edits = prev.edits.concat([new Date().toISOString()]).slice(-MAX_EDIT_RECORDS);
+  return buildCommentText(newText, attachments) + EDIT_MARKER + JSON.stringify(edits);
+}
+// System-generated entries (cancel / reject / high alert) are an audit trail
+// and cannot be edited, even by the person who wrote them.
+const NON_EDITABLE_COMMENT_PREFIXES = ['Cancelled: ', 'Rejected: ', '\u{1F6A8} HIGH ALERT: '];
+function isEditableComment(c){
+  if(!c || !currentAccount) return false;
+  if((c['Comment By']||'').toLowerCase() !== (currentAccount.username||'').toLowerCase()) return false;
+  const body = parseCommentAttachments(c['Comment Text']).text;
+  return !NON_EDITABLE_COMMENT_PREFIXES.some(p => body.startsWith(p));
+}
+function parseCommentAttachments(commentText){
+  const raw = splitEditRecord(commentText).body;
   const idx = raw.indexOf(ATTACH_MARKER);
   if(idx === -1) return { text: raw, attachments: [] };
   let attachments = [];
@@ -2553,7 +2594,7 @@ function commentBodyHtml(commentText){
   const parsed = parseCommentAttachments(commentText);
   const trimmed = parsed.text.trim();
   const textHtml = trimmed ? '<div class="c-body">'+escapeHtml(trimmed)+'</div>' : '';
-  if(!parsed.attachments.length) return textHtml || '<div class="c-body">'+escapeHtml(commentText||'')+'</div>';
+  if(!parsed.attachments.length) return textHtml || '<div class="c-body">'+escapeHtml(parsed.text||'')+'</div>';
   const chips = parsed.attachments.map(a=>{
     const size = formatFileSize(a.size);
     return '<a class="attachment-chip" href="'+escapeHtml(a.url||'#')+'" target="_blank" rel="noopener">📎 <span class="a-name">'+escapeHtml(a.name||'file')+'</span>'+(size?'<span class="a-size">'+size+'</span>':'')+'</a>';
@@ -3350,6 +3391,7 @@ function canComment(v){
   return currentUserRole === 'superadmin' || currentUserRole === 'admin' || isTaskMine(v);
 }
 let tmPendingFiles = [];
+let tmEditingComment = null; // { id, text } while the user is editing one of their comments
 function renderTmPendingFiles(){
   const el = document.getElementById('tm-comment-attachments-list');
   if(!el) return;
@@ -3384,8 +3426,12 @@ function renderTaskModal(taskId, keepDraft){
       threadAtBottom: oldThread ? (oldThread.scrollHeight - oldThread.scrollTop - oldThread.clientHeight < 8) : false,
       bodyScroll: body ? body.scrollTop : 0
     };
+    const oldEdit = document.getElementById('tm-edit-box');
+    draft.editFocused = !!oldEdit && document.activeElement === oldEdit;
+    draft.editSelStart = oldEdit ? oldEdit.selectionStart : 0;
+    draft.editSelEnd = oldEdit ? oldEdit.selectionEnd : 0;
   }
-  if(!keepDraft) tmPendingFiles = [];
+  if(!keepDraft){ tmPendingFiles = []; tmEditingComment = null; }
   const v = taskById(taskId);
   if(!v){ document.getElementById('tm-body').innerHTML = '<p class="empty-note">This task could not be found — it may have been removed.</p>'; return; }
   document.getElementById('tm-taskid').textContent = taskNumberValue(v) ? ('#' + taskNumberValue(v)) : '';
@@ -3477,9 +3523,26 @@ function renderTaskModal(taskId, keepDraft){
     '<div id="comment-thread">'+
       (comments.length ? comments.map(c=>{
         const mine = (c['Comment By']||'').toLowerCase() === myEmail;
-        return '<div class="comment-bubble'+(mine?' mine':'')+'">'+
-          '<div class="c-head"><span>'+escapeHtml(c['Comment By'])+' · '+escapeHtml(ROLE_LABELS[c['Comment Role']]||c['Comment Role'])+'</span><span>'+fmtDateTime(c['Comment Date'])+'</span></div>'+
-          commentBodyHtml(c['Comment Text'])+
+        const edits = commentEditTimes(c['Comment Text']);
+        const editable = isEditableComment(c);
+        const isEditing = editable && tmEditingComment && String(tmEditingComment.id) === String(c.id);
+        const editedTag = edits.length
+          ? '<span class="c-edited" title="'+escapeHtml('Edit history:\n'+edits.map(fmtDateTime).join('\n'))+'">edited '+escapeHtml(fmtDateTime(edits[edits.length-1]))+(edits.length>1?' ('+edits.length+'×)':'')+'</span>'
+          : '';
+        const editBtn = (editable && !isEditing) ? '<button type="button" class="c-edit-btn" data-c-edit="'+escapeHtml(String(c.id))+'">Edit</button>' : '';
+        let bodyHtml;
+        if(isEditing){
+          bodyHtml = '<textarea class="c-edit-box" id="tm-edit-box"></textarea>'+
+            '<div class="c-edit-actions"><button type="button" class="small-btn" id="tm-edit-save">Save</button>'+
+            '<button type="button" class="secondary small-btn" id="tm-edit-cancel">Cancel</button>'+
+            '<span class="attach-upload-note">Attached files stay as they are. The edit time is recorded.</span></div>';
+        }else{
+          bodyHtml = commentBodyHtml(c['Comment Text']);
+        }
+        return '<div class="comment-bubble'+(mine?' mine':'')+'" data-comment-id="'+escapeHtml(String(c.id))+'">'+
+          '<div class="c-head"><span>'+escapeHtml(c['Comment By'])+' · '+escapeHtml(ROLE_LABELS[c['Comment Role']]||c['Comment Role'])+'</span>'+
+          '<span class="c-when">'+editedTag+editBtn+'<span>'+fmtDateTime(c['Comment Date'])+'</span></span></div>'+
+          bodyHtml+
         '</div>';
       }).join('') : '<p class="empty-note">No comments yet.</p>')+
     '</div>';
@@ -3698,6 +3761,50 @@ function renderTaskModal(taskId, keepDraft){
     const newBody = document.getElementById('tm-body');
     if(newBody) newBody.scrollTop = draft.bodyScroll;
   }
+
+  // ---- Edit own comment ----
+  document.querySelectorAll('#comment-thread [data-c-edit]').forEach(btn=>btn.addEventListener('click', ()=>{
+    const c = commentItemsCache.find(x => String(x.id) === String(btn.dataset.cEdit));
+    if(!c || !isEditableComment(c)) return;
+    tmEditingComment = { id: c.id, text: parseCommentAttachments(c['Comment Text']).text };
+    renderTaskModal(taskId, true);
+    const box = document.getElementById('tm-edit-box');
+    if(box){ box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+  }));
+  const editBox = document.getElementById('tm-edit-box');
+  if(editBox && tmEditingComment){
+    editBox.value = tmEditingComment.text; // restored after background refreshes too
+    editBox.addEventListener('input', ()=>{ tmEditingComment.text = editBox.value; });
+    if(draft && draft.editFocused){
+      editBox.focus();
+      try{ editBox.setSelectionRange(draft.editSelStart, draft.editSelEnd); }catch(e){}
+    }
+  }
+  const editCancel = document.getElementById('tm-edit-cancel');
+  if(editCancel) editCancel.addEventListener('click', ()=>{
+    tmEditingComment = null;
+    renderTaskModal(taskId, true);
+  });
+  const editSave = document.getElementById('tm-edit-save');
+  if(editSave) editSave.addEventListener('click', async ()=>{
+    if(!tmEditingComment) return;
+    const c = commentItemsCache.find(x => String(x.id) === String(tmEditingComment.id));
+    if(!c || !isEditableComment(c)){ alert('This comment can no longer be edited.'); tmEditingComment = null; renderTaskModal(taskId, true); return; }
+    const newText = (document.getElementById('tm-edit-box').value || '').trim();
+    const hasAttachments = parseCommentAttachments(c['Comment Text']).attachments.length > 0;
+    if(!newText && !hasAttachments){ alert('A comment cannot be empty.'); return; }
+    if(newText === parseCommentAttachments(c['Comment Text']).text.trim()){ tmEditingComment = null; renderTaskModal(taskId, true); return; }
+    editSave.disabled = true;
+    try{
+      await updateListItem(COMMENTS_LIST_NAME, c.id, { 'Comment Text': buildEditedCommentText(newText, c['Comment Text']) });
+      tmEditingComment = null;
+      await loadAllData();
+      setStatus('Comment updated.');
+    }catch(err){
+      alert('Could not save your edit: ' + err.message);
+      editSave.disabled = false;
+    }
+  });
 
   const commentSend = document.getElementById('tm-comment-send');
   if(commentSend) commentSend.addEventListener('click', async ()=>{
