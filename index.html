@@ -278,14 +278,15 @@
   #all-tasks-list table.task-table td{padding:7px 4px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;}
   #all-tasks-list table.task-table th:nth-child(1){width:5%;}
   #all-tasks-list table.task-table th:nth-child(2){width:6%;}
-  #all-tasks-list table.task-table th:nth-child(3){width:13%;}
-  #all-tasks-list table.task-table th:nth-child(4){width:10%;}
-  #all-tasks-list table.task-table th:nth-child(5){width:12%;}
+  #all-tasks-list table.task-table th:nth-child(3){width:16%;}
+  #all-tasks-list table.task-table th:nth-child(4){width:15%;}
+  #all-tasks-list table.task-table th:nth-child(5){width:16%;}
   #all-tasks-list table.task-table th:nth-child(6){width:16%;}
-  #all-tasks-list table.task-table th:nth-child(7){width:14%;}
-  #all-tasks-list table.task-table th:nth-child(8){width:9%;}
+  #all-tasks-list table.task-table th:nth-child(7){width:10%;}
+  #all-tasks-list table.task-table th:nth-child(8){width:8%;}
   #all-tasks-list table.task-table th:nth-child(9){width:8%;}
-  #all-tasks-list table.task-table th:nth-child(10){width:7%;}
+  #all-tasks-list table.task-table tr.col-filter-row th{padding:3px 4px;text-transform:none;font-weight:400;border-bottom:1px solid var(--border);}
+  #all-tasks-list .col-filter{width:100%;box-sizing:border-box;font-size:10px;padding:3px 4px;margin:0;border:1px solid var(--border);border-radius:5px;background:var(--surface-2);color:var(--text);min-width:0;}
   #all-tasks-list .badge{max-width:100%;padding:2px 5px;font-size:9px;white-space:normal;line-height:1.15;text-align:center;}
   #all-tasks-card{overflow:hidden;}
   #standalone-important-section{display:block;}
@@ -3101,36 +3102,77 @@ function renderMyAssigned(){
 }
 
 /* ---- Rendering: All tasks (Admin + Super Admin) ---- */
+/* Per-column filters (header filter row) */
+const allTasksColFilters = {};
+function allTasksCols(showPriorityCol){
+  const cols = [
+    {k:'num',label:'Task #',type:'text',val:v=>taskNumberValue(v)||''},
+    {k:'imp',label:'Important',type:'select',val:v=>(isImportantTask(v)||isImportantPending(v))?'Yes':'No'},
+    {k:'title',label:'Title',type:'text',val:v=>v.Title||''},
+    {k:'company',label:'Company name',type:'text',val:v=>v['Company Name']||''},
+    {k:'req',label:'Requested by',type:'text',val:v=>v['Requested By']||''},
+    {k:'asg',label:'Assigned to',type:'text',val:v=>v['Assigned To']||''},
+    {k:'dl',label:'Deadline',type:'text',val:v=>v.Deadline?fmtDate(v.Deadline):''}
+  ];
+  if(showPriorityCol) cols.push({k:'pri',label:'Priority',type:'select',val:v=>String(priorityBadgeHtml(v)||'').replace(/<[^>]*>/g,'').trim()});
+  cols.push({k:'st',label:'Status',type:'select',val:v=>v.Status||''});
+  return cols;
+}
 function renderAllTasks(){
   const el = document.getElementById('all-tasks-list');
   if(!isAdmin) return;
-  const tasks = allTasksFiltered();
-  if(!tasks.length){ el.innerHTML = '<p class="empty-note">No tasks match this filter.</p>'; return; }
+  const base = allTasksFiltered();
+  if(!base.length){ el.innerHTML = '<p class="empty-note">No tasks match this filter.</p>'; return; }
   const showPriorityCol = canSeePriority();
-  el.innerHTML = '<table class="task-table"><thead><tr>'+
-    '<th>Task #</th><th>Important</th><th>Title</th><th>Request type</th><th>Task</th><th>Requested by</th><th>Assigned to</th><th>Deadline</th>'+
-    (showPriorityCol ? '<th>Priority</th>' : '')+
-    '<th>Status</th>'+
-    '</tr></thead><tbody>'+
-    tasks.map(v=>{
+  const cols = allTasksCols(showPriorityCol);
+  const tasks = base.filter(v => cols.every(c => {
+    const f = (allTasksColFilters[c.k]||'').trim().toLowerCase();
+    if(!f) return true;
+    const x = String(c.val(v)).toLowerCase();
+    return c.type==='select' ? x===f : x.indexOf(f)!==-1;
+  }));
+  const filterRow = '<tr class="col-filter-row">'+cols.map(c=>{
+    const cur = allTasksColFilters[c.k]||'';
+    if(c.type==='select'){
+      const opts = Array.from(new Set(base.map(c.val).filter(x=>x!==''))).sort();
+      return '<th><select class="col-filter" data-col="'+c.k+'"><option value="">All</option>'+
+        opts.map(o=>'<option value="'+escapeHtml(o)+'"'+(o.toLowerCase()===cur.toLowerCase()?' selected':'')+'>'+escapeHtml(o)+'</option>').join('')+'</select></th>';
+    }
+    return '<th><input class="col-filter" type="search" data-col="'+c.k+'" placeholder="Filter" value="'+escapeHtml(cur)+'"></th>';
+  }).join('')+'</tr>';
+  const rowsHtml = tasks.length ? tasks.map(v=>{
       const dClass = deadlineClass(v.Deadline, v.Status);
       return '<tr class="clickable" data-task-id="'+escapeHtml(v.id)+'"'+(isImportantTask(v)?' style="box-shadow:inset 3px 0 0 var(--danger);"':(isImportantPending(v)?' style="box-shadow:inset 3px 0 0 #c98a2f;"':''))+'>'+
         '<td>'+(taskNumberValue(v) ? escapeHtml(taskNumberValue(v)) : '—')+'</td>'+
         '<td>'+((isImportantTask(v)||isImportantPending(v)) ? importantBadgeHtml(v) : '—')+'</td>'+
         '<td>'+escapeHtml(v.Title)+'</td>'+
-        '<td>'+escapeHtml(v['Request Type']||'—')+'</td>'+
-        '<td>'+escapeHtml(v['Task']||'—')+'</td>'+
+        '<td>'+escapeHtml(v['Company Name']||'—')+'</td>'+
         '<td>'+escapeHtml(v['Requested By'])+'</td>'+
         '<td>'+(v['Assigned To'] ? escapeHtml(v['Assigned To']) : '—')+'</td>'+
         '<td class="'+dClass+'">'+(v.Deadline ? fmtDate(v.Deadline) : '—')+'</td>'+
         (showPriorityCol ? '<td>'+priorityBadgeHtml(v)+'</td>' : '')+
         '<td><span class="badge '+badgeClassForStatus(v.Status)+'">'+escapeHtml(v.Status)+'</span></td>'+
         '</tr>';
-    }).join('')+
-    '</tbody></table>';
+    }).join('') : '<tr><td colspan="'+cols.length+'" class="empty-note" style="padding:12px;">No tasks match the column filters.</td></tr>';
+  // keep focus/caret in the filter box being typed in
+  const ae = document.activeElement;
+  const focusCol = (ae && ae.classList && ae.classList.contains('col-filter') && el.contains(ae)) ? ae.getAttribute('data-col') : null;
+  const caret = (focusCol && ae.selectionStart!=null) ? ae.selectionStart : null;
+  el.innerHTML = '<table class="task-table"><thead><tr>'+
+    cols.map(c=>'<th>'+c.label+'</th>').join('')+
+    '</tr>'+filterRow+'</thead><tbody>'+rowsHtml+'</tbody></table>';
   el.querySelectorAll('tr[data-task-id]').forEach(row=>{
     row.addEventListener('click', ()=> openTaskModal(row.getAttribute('data-task-id')));
   });
+  el.querySelectorAll('.col-filter').forEach(inp=>{
+    const k = inp.getAttribute('data-col');
+    inp.addEventListener('click', e=>e.stopPropagation());
+    inp.addEventListener(inp.tagName==='SELECT'?'change':'input', ()=>{ allTasksColFilters[k]=inp.value; renderAllTasks(); });
+  });
+  if(focusCol){
+    const n = el.querySelector('.col-filter[data-col="'+focusCol+'"]');
+    if(n){ n.focus(); if(caret!=null && n.setSelectionRange){ try{ n.setSelectionRange(caret,caret); }catch(e){} } }
+  }
 }
 document.getElementById('filter-status').addEventListener('change', renderAllTasks);
 document.getElementById('filter-assignee').addEventListener('change', renderAllTasks);
