@@ -965,6 +965,13 @@ html.desk-nav-hidden .main-tabs#main-tabs{transform:translateX(-100%);visibility
   <div class="card" id="my-assigned-card" style="display:none;">
     <p class="card-title">Assigned to me</p>
     <p class="card-note">Tasks Super Admin has assigned to you. Update status and send comments back to the requester.</p>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+      <label for="my-assigned-sort" style="margin:0;">Sort by</label>
+      <select id="my-assigned-sort" style="width:auto;">
+        <option value="due">Due date (earliest first)</option>
+        <option value="priority">Priority, then due date</option>
+      </select>
+    </div>
     <div id="my-assigned-list"><p class="empty-note">Loading…</p></div>
   </div>
 
@@ -3097,12 +3104,30 @@ function renderMyAssigned(){
   const el = document.getElementById('my-assigned-list');
   if(!(currentUserRole === 'admin' || currentUserRole === 'superadmin')) return;
   const tasks = assignedToMe();
+  // assignedToMe() already returns priority order; re-sort only for due date.
+  // Undated tasks go last, and equal dates keep their priority order.
+  if(document.getElementById('my-assigned-sort').value === 'due'){
+    tasks.sort((a, b) => {
+      const x = effectiveDueDate(a), y = effectiveDueDate(b);
+      return x === y ? 0 : (x < y ? -1 : 1);
+    });
+  }
   if(!tasks.length){ el.innerHTML = '<p class="empty-note">Nothing currently assigned to you.</p>'; return; }
   el.innerHTML = tasks.map(v => taskCardHtml(v, false)).join('');
   el.querySelectorAll('[data-task-id]').forEach(card=>{
     card.addEventListener('click', ()=> openTaskModal(card.getAttribute('data-task-id')));
   });
 }
+
+// Remember each person's chosen order on this browser.
+(function initMyAssignedSort(){
+  const sel = document.getElementById('my-assigned-sort');
+  try{ if(localStorage.getItem('myAssignedSort') === 'priority') sel.value = 'priority'; }catch(e){}
+  sel.addEventListener('change', () => {
+    try{ localStorage.setItem('myAssignedSort', sel.value); }catch(e){}
+    renderMyAssigned();
+  });
+})();
 
 /* ---- Rendering: All tasks (Admin + Super Admin) ---- */
 function renderAllTasks(){
