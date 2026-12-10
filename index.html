@@ -1181,6 +1181,7 @@ html.desk-nav-hidden .main-tabs#main-tabs{transform:translateX(-100%);visibility
       <p class="card-title">Recent activity</p>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
         <button type="button" class="secondary small-btn" id="rops-fix-links-btn" title="After moving old folders into your personal folder, point the Open links and Review Documentation tasks at the new location">Fix links after moving folders</button>
+        <button type="button" class="secondary small-btn" id="rops-merge-tasks-btn" style="display:none;" title="Combine open Review Documentation tasks from the same requester for the same folder">Merge duplicate review tasks</button>
         <span class="empty-note">Run this after moving older company folders into your personal folder.</span>
       </div>
       <div class="rops-status" id="rops-fix-links-status"></div>
@@ -2377,6 +2378,7 @@ function applyRoleUi(){
     }
   }
   document.getElementById('assign-queue-card').style.display = currentUserRole === 'superadmin' ? 'block' : 'none';
+  document.getElementById('rops-merge-tasks-btn').style.display = currentUserRole === 'superadmin' ? '' : 'none';
   document.getElementById('my-assigned-card').style.display = (currentUserRole === 'admin' || currentUserRole === 'superadmin') ? 'block' : 'none';
   document.getElementById('all-tasks-card').style.display = isAdmin ? 'block' : 'none';
 
@@ -6260,11 +6262,12 @@ function ropsDownloadFile(file, filename){
   const url=URL.createObjectURL(file); const a=document.createElement('a'); a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
 let ropsLastReviewTaskMerged=false;
-/* One Review Documentation task per uploader per folder.
+/* One OPEN Review Documentation task per uploader per folder.
    If the signed-in user already has a task for this exact SharePoint folder that is
-   still "Not Started", the new file names are added to that task instead of creating
-   another one. Started / completed tasks are never touched, so new files always get
-   a fresh review. */
+   Not Started, In Progress, Pending or Blocked, the new file names are added to that
+   task instead of creating another one. If it is already assigned, a comment is also
+   added and emailed so the assignee knows there are new files to review.
+   Completed / Rejected / Cancelled tasks are never touched. */
 async function ropsCreateReviewDocumentationTask(companyName, folderName, uploadedItems){
   ropsLastReviewTaskMerged=false;
   const nowIso = new Date().toISOString();
@@ -6274,12 +6277,14 @@ async function ropsCreateReviewDocumentationTask(companyName, folderName, upload
 
   // Refresh first so a task started/completed by the reviewer a moment ago is not reused.
   try{ await loadAllData(true); }catch(e){ console.warn('Could not refresh tasks before merge check', e); }
-  const existing = me ? (taskItemsCache || []).find(t =>
+  const openStatuses = [STATUS_NOT_STARTED, STATUS_IN_PROGRESS, STATUS_PENDING, STATUS_BLOCKED];
+  // If older duplicates are still open, keep adding to the earliest one.
+  const existing = me ? (taskItemsCache || []).filter(t =>
     t.Title === 'Review Documentation' &&
-    t.Status === STATUS_NOT_STARTED &&
+    openStatuses.includes(t.Status) &&
     String(t['Requested By'] || '').trim().toLowerCase() === me &&
     String(t.Description || '').split('\n').some(l => l.trim() === folderLine)
-  ) : null;
+  ).sort((a, b) => Number(a.id) - Number(b.id))[0] : null;
 
   if(existing){
     const d = String(existing.Description || '');
@@ -6298,6 +6303,22 @@ async function ropsCreateReviewDocumentationTask(companyName, folderName, upload
       'Last Updated Date': nowIso
     });
     ropsLastReviewTaskMerged = true;
+    // Tell the assignee. A failure here must not undo or fail the merge itself.
+    if(existing['Assigned To'] && fileNames.length){
+      const note = 'New or replaced file(s) uploaded for review (' + fileNames.length + '):\n- ' + fileNames.join('\n- ');
+      try{
+        await createListItem(COMMENTS_LIST_NAME, {
+          'Task Item ID': String(existing.id),
+          'Comment By': currentAccount.username,
+          'Comment Role': currentUserRole,
+          'Comment Text': note,
+          'Comment Date': nowIso
+        });
+        notifyOnComment(existing, note).catch(e=>console.error('Notify assignee of new files failed', e));
+      }catch(e){
+        console.error('Files were added to the task, but the comment could not be posted', e);
+      }
+    }
     await loadAllData();
     return existing.id;
   }
@@ -6950,7 +6971,7 @@ document.getElementById('rops-bulk-upload-all').addEventListener('click',async()
         catch(taskErr){ console.error('Bulk upload succeeded, but the Review Documentation task failed for '+folder,taskErr); taskErrors++; }
       }
       const retryMessage=uploadError ? ' '+(total-done)+' file(s) remain queued for retry.' : '';
-      const taskMessage=taskErrors ? ' '+taskErrors+' review task(s) could not be created — check those companies manually.' : ' Review Documentation task(s) were created or updated (one open task per folder).';
+      const taskMessage=taskErrors ? ' '+taskErrors+' review task(s) could not be created — check those companies manually.' : ' Review Documentation task(s) were created or updated (one open task per folder; assignees are notified of new files).';
       ropsShowStatus('rops-bulk-upload-status','Uploaded '+done+' document(s) across '+Object.keys(byFolder).length+' company folder(s).'+taskMessage+retryMessage,!taskErrors && !uploadError);
     }else if(uploadError){
       ropsShowStatus('rops-bulk-upload-status','Upload failed: '+uploadError.message,false);
@@ -7625,6 +7646,91 @@ async function ropsFixLocationLinks(opts){
   }
   return {logFixed, logMissing, taskFixed, taskAmbiguous, foldersUnreadable};
 }
+/* One-off clean-up (Super Admin): combine open Review Documentation tasks that share
+   the same requester and SharePoint folder. The earliest assigned task is kept (the
+   earliest one if none is assigned); the others are set to Cancelled with a comment.
+   Deadlines, priority and status of the kept task are not changed. No emails. */
+function ropsReviewTaskParts(description){
+  const d = String(description || '');
+  const m = d.match(/^Uploaded files \(\d+\):[^\n]*(?:\n- [^\n]*)*/m);
+  return {
+    folder: d.split('\n').map(l => l.trim()).find(l => l.startsWith('SharePoint folder: ')) || '',
+    files: m ? m[0].split('\n').slice(1).map(l => l.replace(/^- /, '').trim()).filter(Boolean) : [],
+    head: (m ? d.slice(0, m.index) : d).replace(/\s+$/, ''),
+    tail: m ? d.slice(m.index + m[0].length) : ''
+  };
+}
+function ropsFindDuplicateReviewTasks(tasks){
+  const openStatuses = [STATUS_NOT_STARTED, STATUS_IN_PROGRESS, STATUS_PENDING, STATUS_BLOCKED];
+  const groups = new Map();
+  (tasks || []).forEach(t => {
+    if(t.Title !== 'Review Documentation' || !openStatuses.includes(t.Status)) return;
+    const folder = ropsReviewTaskParts(t.Description).folder;
+    const who = String(t['Requested By'] || '').trim().toLowerCase();
+    if(!folder || !who) return;
+    const key = who + '|' + folder;
+    if(!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(t);
+  });
+  const merge = [], skipped = [];
+  groups.forEach(list => {
+    if(list.length < 2) return;
+    list.sort((a, b) => Number(a.id) - Number(b.id));
+    const assignees = new Set(list.map(t => String(t['Assigned To'] || '').toLowerCase()).filter(Boolean));
+    if(assignees.size > 1){ skipped.push(list); return; }
+    const keep = list.find(t => t['Assigned To']) || list[0];
+    merge.push({ keep, others: list.filter(t => t !== keep) });
+  });
+  return { merge, skipped };
+}
+async function ropsMergeDuplicateReviewTasks(){
+  await loadAllData(true);
+  const { merge, skipped } = ropsFindDuplicateReviewTasks(taskItemsCache);
+  const names = list => list.map(t => taskNumberLabel(t)).join(', ');
+  const skipNote = skipped.length ? '\n\nSkipped (assigned to different people): ' + skipped.map(names).join('; ') : '';
+  if(!merge.length){ alert('No duplicate review tasks to merge.' + skipNote); return; }
+  const preview = merge.map(g => 'Keep ' + taskNumberLabel(g.keep) + ' (' + g.keep['Company Name'] + '), cancel ' + names(g.others)).join('\n');
+  if(!confirm(preview + skipNote + '\n\nProceed?')) return;
+  let done = 0; const failed = [];
+  for(const g of merge){
+    try{
+      const nowIso = new Date().toISOString();
+      const parts = ropsReviewTaskParts(g.keep.Description);
+      const files = parts.files.slice(), seen = new Set(files.map(f => f.toLowerCase()));
+      g.others.forEach(t => ropsReviewTaskParts(t.Description).files.forEach(f => {
+        if(!seen.has(f.toLowerCase())){ seen.add(f.toLowerCase()); files.push(f); }
+      }));
+      const comment = (id, text) => createListItem(COMMENTS_LIST_NAME, {
+        'Task Item ID': String(id), 'Comment By': currentAccount.username,
+        'Comment Role': currentUserRole, 'Comment Text': text, 'Comment Date': nowIso
+      });
+      // Keeper first: if anything fails afterwards, no file has been lost.
+      await updateListItem(MAIN_LIST_NAME, g.keep.id, {
+        'Description': parts.head + '\nUploaded files (' + files.length + '):' + (files.length ? '\n- ' + files.join('\n- ') : ' —') + parts.tail,
+        'Last Updated By': currentAccount.username, 'Last Updated Date': nowIso
+      });
+      await comment(g.keep.id, 'Merged in ' + names(g.others) + '. Earlier comments stay on those tasks.');
+      for(const t of g.others){
+        await updateListItem(MAIN_LIST_NAME, t.id, {
+          'Status': STATUS_CANCELLED, 'Last Updated By': currentAccount.username, 'Last Updated Date': nowIso
+        });
+        await comment(t.id, 'Cancelled: duplicate, merged into ' + taskNumberLabel(g.keep) + '.');
+      }
+      done++;
+    }catch(e){
+      console.error('Merge failed for ' + taskNumberLabel(g.keep), e);
+      failed.push(taskNumberLabel(g.keep) + ': ' + e.message);
+    }
+  }
+  await loadAllData();
+  alert('Merged ' + done + ' group(s).' + (failed.length ? '\n\nFailed:\n' + failed.join('\n') : ''));
+}
+document.getElementById('rops-merge-tasks-btn').addEventListener('click', async e => {
+  const btn = e.currentTarget; btn.disabled = true;
+  try{ await ropsMergeDuplicateReviewTasks(); }
+  catch(err){ console.error(err); alert('Could not merge tasks: ' + err.message); }
+  finally{ btn.disabled = false; }
+});
 document.getElementById('rops-fix-links-btn').addEventListener('click',async()=>{
   const btn=document.getElementById('rops-fix-links-btn'); btn.disabled=true;
   ropsShowStatus('rops-fix-links-status','Checking your personal folder for moved files…',true);
