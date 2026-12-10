@@ -278,13 +278,14 @@
   #all-tasks-list table.task-table td{padding:7px 4px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;}
   #all-tasks-list table.task-table th:nth-child(1){width:5%;}
   #all-tasks-list table.task-table th:nth-child(2){width:6%;}
-  #all-tasks-list table.task-table th:nth-child(3){width:16%;}
-  #all-tasks-list table.task-table th:nth-child(4){width:15%;}
-  #all-tasks-list table.task-table th:nth-child(5){width:16%;}
+  #all-tasks-list table.task-table th:nth-child(3){width:13%;}
+  #all-tasks-list table.task-table th:nth-child(4){width:10%;}
+  #all-tasks-list table.task-table th:nth-child(5){width:12%;}
   #all-tasks-list table.task-table th:nth-child(6){width:16%;}
-  #all-tasks-list table.task-table th:nth-child(7){width:10%;}
-  #all-tasks-list table.task-table th:nth-child(8){width:8%;}
+  #all-tasks-list table.task-table th:nth-child(7){width:14%;}
+  #all-tasks-list table.task-table th:nth-child(8){width:9%;}
   #all-tasks-list table.task-table th:nth-child(9){width:8%;}
+  #all-tasks-list table.task-table th:nth-child(10){width:7%;}
   #all-tasks-list .badge{max-width:100%;padding:2px 5px;font-size:9px;white-space:normal;line-height:1.15;text-align:center;}
   #all-tasks-card{overflow:hidden;}
   #standalone-important-section{display:block;}
@@ -999,10 +1000,6 @@ html.desk-nav-hidden .main-tabs#main-tabs{transform:translateX(-100%);visibility
         <label for="filter-priority">Priority</label>
         <select id="filter-priority"><option value="">All</option></select>
       </div>
-      <div>
-        <label for="filter-company">Company name</label>
-        <input type="text" id="filter-company" placeholder="Type to filter" autocomplete="off">
-      </div>
     </div>
     <div id="all-tasks-list"><p class="empty-note">Loading…</p></div>
   </div>
@@ -1117,12 +1114,14 @@ html.desk-nav-hidden .main-tabs#main-tabs{transform:translateX(-100%);visibility
     <div class="rops-manual-panel active" id="rops-rename-single-panel">
       <div class="rops-grid-2">
         <div class="card">
-          <p class="card-title">File details</p><p class="card-note">Complete in order: Registry → Country → Type → Company Name. File selection becomes available only after all four are completed.</p>
+          <p class="card-title">File details</p><p class="card-note">Complete in order: Registry → Country → Type → Company Name → Company Shortform → Numbering. File selection becomes available only after all six are completed. Files are renamed SRE_[Shortform]_[Numbering]_[Doc Name], using the shortform and numbering assigned in SF-02 by BD.</p>
           <div class="grid">
             <div><label for="rops-registry">Registry</label><select id="rops-registry"><option value="">Select registry...</option><option value="I-REC">I-REC</option><option value="TIGR">TIGR</option></select></div>
             <div><label for="rops-country">Country</label><select id="rops-country" disabled><option value="">Select country...</option></select></div>
             <div><label for="rops-type">Type</label><select id="rops-type" disabled><option value="">Select type...</option></select></div>
             <div><label for="rops-company-name">Company Name</label><input type="text" id="rops-company-name" placeholder="Select Type first" disabled></div>
+            <div><label for="rops-company-short">Company Shortform <span style="opacity:.65">(3 capital letters, as in SF-02)</span></label><input type="text" id="rops-company-short" maxlength="3" autocomplete="off" spellcheck="false" placeholder="e.g. TSE" style="text-transform:uppercase;" disabled></div>
+            <div><label for="rops-company-num">Numbering <span style="opacity:.65">(3 digits, as in SF-02)</span></label><input type="text" id="rops-company-num" maxlength="3" inputmode="numeric" autocomplete="off" placeholder="e.g. 460" disabled></div>
             <div><label for="rops-master-company">Master Company <span style="opacity:.65">(optional, e.g. parent/group company)</span></label><input type="text" id="rops-master-company" placeholder="Complete Company Name first" disabled></div>
           </div>
           <div class="rops-required-wrap" id="rops-required-wrap">
@@ -2671,10 +2670,7 @@ function allTasksFiltered(){
   const requestTypeFilter = document.getElementById('filter-request-type').value;
   const taskFilter = document.getElementById('filter-task').value;
   const priorityFilter = document.getElementById('filter-priority').value;
-  const companyEl = document.getElementById('filter-company');
-  const companyFilter = companyEl ? companyEl.value.trim().toLowerCase() : '';
   return taskItemsCache
-    .filter(t => !companyFilter || String(t['Company Name']||'').toLowerCase().indexOf(companyFilter) !== -1)
     .filter(t => !statusFilter || t.Status === statusFilter)
     .filter(t => !assigneeFilter || (t['Assigned To']||'').toLowerCase() === assigneeFilter.toLowerCase())
     .filter(t => !requestTypeFilter || t['Request Type'] === requestTypeFilter)
@@ -3114,7 +3110,7 @@ function renderAllTasks(){
   if(!tasks.length){ el.innerHTML = '<p class="empty-note">No tasks match this filter.</p>'; return; }
   const showPriorityCol = canSeePriority();
   el.innerHTML = '<table class="task-table"><thead><tr>'+
-    '<th>Task #</th><th>Important</th><th>Title</th><th>Company name</th><th>Requested by</th><th>Assigned to</th><th>Deadline</th>'+
+    '<th>Task #</th><th>Important</th><th>Title</th><th>Request type</th><th>Task</th><th>Requested by</th><th>Assigned to</th><th>Deadline</th>'+
     (showPriorityCol ? '<th>Priority</th>' : '')+
     '<th>Status</th>'+
     '</tr></thead><tbody>'+
@@ -3124,7 +3120,8 @@ function renderAllTasks(){
         '<td>'+(taskNumberValue(v) ? escapeHtml(taskNumberValue(v)) : '—')+'</td>'+
         '<td>'+((isImportantTask(v)||isImportantPending(v)) ? importantBadgeHtml(v) : '—')+'</td>'+
         '<td>'+escapeHtml(v.Title)+'</td>'+
-        '<td>'+escapeHtml(v['Company Name']||'—')+'</td>'+
+        '<td>'+escapeHtml(v['Request Type']||'—')+'</td>'+
+        '<td>'+escapeHtml(v['Task']||'—')+'</td>'+
         '<td>'+escapeHtml(v['Requested By'])+'</td>'+
         '<td>'+(v['Assigned To'] ? escapeHtml(v['Assigned To']) : '—')+'</td>'+
         '<td class="'+dClass+'">'+(v.Deadline ? fmtDate(v.Deadline) : '—')+'</td>'+
@@ -3142,7 +3139,6 @@ document.getElementById('filter-assignee').addEventListener('change', renderAllT
 document.getElementById('filter-request-type').addEventListener('change', renderAllTasks);
 document.getElementById('filter-task').addEventListener('change', renderAllTasks);
 document.getElementById('filter-priority').addEventListener('change', renderAllTasks);
-document.getElementById('filter-company').addEventListener('input', renderAllTasks);
 
 /* ---- New task request ---- */
 function wireOptionalFieldToggle(toggleId, inputId){
@@ -5555,12 +5551,17 @@ function ropsCurrentContext(){
   return {
     company:document.getElementById('rops-company-name').value.trim(),
     master:document.getElementById('rops-master-company').value.trim(),
+    short:ropsCleanShort(document.getElementById('rops-company-short').value),
+    num:ropsCleanNum(document.getElementById('rops-company-num').value),
     registry:document.getElementById('rops-registry').value,
     country:document.getElementById('rops-country').value,
     type:document.getElementById('rops-type').value
   };
 }
-function ropsContextKey(){ const c=ropsCurrentContext(); return [c.master,c.company,c.registry,c.country,c.type].join('|'); }
+function ropsCleanShort(v){ return String(v||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,3); }
+function ropsCleanNum(v){ return String(v||'').replace(/[^0-9]/g,'').slice(0,3); }
+function ropsCodeValid(c){ return /^[A-Z]{3}$/.test(c&&c.short||'') && /^[0-9]{3}$/.test(c&&c.num||''); }
+function ropsContextKey(){ const c=ropsCurrentContext(); return [c.master,c.company,c.short,c.num,c.registry,c.country,c.type].join('|'); }
 let ropsExistingCategoryFiles={};
 let ropsChecklistContextKey='';
 let ropsFolderCheckTimer=null;
@@ -5579,6 +5580,8 @@ function ropsUpdateFileDetailsFlow(){
   countryEl.disabled=!registry;
   typeEl.disabled=!(registry&&country);
   companyEl.disabled=!(registry&&country&&type);
+  document.getElementById('rops-company-short').disabled=companyEl.disabled;
+  document.getElementById('rops-company-num').disabled=companyEl.disabled;
   companyEl.placeholder=companyEl.disabled ? 'Select Type first' : 'Enter company name';
   masterEl.disabled=!company;
   masterEl.placeholder=masterEl.disabled ? 'Complete Company Name first' : 'Leave blank if not part of a group';
@@ -5597,6 +5600,8 @@ function ropsPopulateCountries(){
   typeSel.value='';
   companyEl.value='';
   masterEl.value='';
+  document.getElementById('rops-company-short').value='';
+  document.getElementById('rops-company-num').value='';
   ropsUploadCountry=''; ropsUploadType='';
   ropsUpdateFileDetailsFlow();
   ropsResetChecklistForContext();
@@ -5613,6 +5618,8 @@ function ropsPopulateTypes(){
   sel.value='';
   companyEl.value='';
   masterEl.value='';
+  document.getElementById('rops-company-short').value='';
+  document.getElementById('rops-company-num').value='';
   ropsUploadType='';
   ropsUpdateFileDetailsFlow();
   ropsResetChecklistForContext();
@@ -5622,6 +5629,8 @@ function ropsOnTypeChange(){
   const masterEl=document.getElementById('rops-master-company');
   companyEl.value='';
   masterEl.value='';
+  document.getElementById('rops-company-short').value='';
+  document.getElementById('rops-company-num').value='';
   ropsUpdateFileDetailsFlow();
   ropsResetChecklistForContext();
   if(!companyEl.disabled) companyEl.focus();
@@ -5829,19 +5838,23 @@ function ropsCategoryNumber(category, docs){
   return 0;
 }
 /* Matches both numbered (06_Asset_Photo.jpg) and older un-numbered (Asset_Photo.jpg) files. */
+function ropsDocNamePart(s){ return String(s||'').trim().replace(/[\/:*?"<>|]+/g,'-').replace(/\s+/g,' '); }
+function ropsNormMatchName(s){ return String(s||'').toLowerCase().replace(/_/g,' ').replace(/\s+/g,' ').trim(); }
+/* Matches the new SRE_AAA_000_Doc Name.ext files, plus older numbered (06_Asset_Photo.jpg)
+   and un-numbered (Asset_Photo.jpg) files. */
 function ropsFileMatchesCategory(fileName, storageCategory){
-  const cat=ropsSafeNamePart(storageCategory).toLowerCase();
-  const n=String(fileName||'').toLowerCase().replace(/^\d{1,2}_/,'');
-  return n.startsWith(cat+'.') || n.startsWith(cat+'_');
+  const cat=ropsNormMatchName(storageCategory);
+  const n=ropsNormMatchName(String(fileName||'').replace(/^SRE_[A-Za-z]{3}_\d{3}_/i,'').replace(/^\d{1,2}_/,''));
+  return n.startsWith(cat+'.') || n.startsWith(cat+' ');
 }
-function ropsBuildFilename(file, category, index, docs){
+/* New format: SRE_[AAA_000]_[Doc Name].ext  e.g. SRE_TSE_460_Asset Photo 2.jpg
+   code = {short:'TSE', num:'460'} from SF-02 (assigned by BD). */
+function ropsBuildFilename(file, category, index, docs, code){
   const name=file ? file.name : 'file.pdf';
   const dot=name.lastIndexOf('.'); const ext=ropsNormalizeExt(dot>=0 ? name.slice(dot+1) : 'pdf');
-  const suffix=(index && index>0) ? ('_'+(index+1)) : '';
-  const base=ropsCategoryNumber(category, docs);
-  const num=base ? base+(ropsIsAssetPhotoCategory(category) ? Math.min(index||0,1) : 0) : 0;
-  const prefix=num ? String(num).padStart(2,'0')+'_' : '';
-  return prefix+ropsSafeNamePart(category)+suffix+'.'+ext;
+  const suffix=(index && index>0) ? (' '+(index+1)) : '';
+  const prefix='SRE_'+ropsCleanShort(code&&code.short)+'_'+ropsCleanNum(code&&code.num)+'_';
+  return prefix+ropsDocNamePart(category)+suffix+'.'+ext;
 }
 function ropsResetChecklistForContext(){
   ropsUploadType=document.getElementById('rops-type').value;
@@ -5933,7 +5946,7 @@ function ropsRenderRequiredChecklist(){
       ).join('');
       fileRows=existingRows+queuedRows;
     }
-    const detailsComplete=!!(c.registry&&c.country&&c.type&&c.company);
+    const detailsComplete=!!(c.registry&&c.country&&c.type&&c.company&&ropsCodeValid(c));
     const action=detailsComplete
       ? '<button type="button" class="secondary small-btn" data-pick-cat="'+i+'"'+(fileCount>=ropsCategoryMaxFiles(category)?' disabled title="Maximum '+ropsCategoryMaxFiles(category)+' files"':'')+'>Add file</button>'
       : '';
@@ -6020,8 +6033,8 @@ async function ropsReplaceExistingSharePointFile(category, existingIndex, file){
     return;
   }
   const c=ropsCurrentContext();
-  if(!(c.company&&c.registry&&c.country&&c.type)){
-    ropsShowStatus('rops-folder-status','Complete File Details before replacing a SharePoint file.',false);
+  if(!(c.company&&c.registry&&c.country&&c.type&&ropsCodeValid(c))){
+    ropsShowStatus('rops-folder-status','Complete File Details (including Company Shortform and Numbering) before replacing a SharePoint file.',false);
     return;
   }
   const oldName=String(oldItem.name||'');
@@ -6062,6 +6075,7 @@ let ropsQueueUidCounter=0;
 function ropsQueueCategoryFiles(category,fileList){
   const c=ropsCurrentContext();
   if(!(c.company&&c.registry&&c.country&&c.type)){ ropsShowStatus('rops-folder-status','Enter Company Name and select Registry, Country and Type first.',false); return; }
+  if(!ropsCodeValid(c)){ ropsShowStatus('rops-folder-status','Enter Company Shortform (3 capital letters) and Numbering (3 digits) first.',false); return; }
   const storageCategory=ropsCategoryStorageName(category);
   const existingCount=(ropsExistingCategoryFiles[storageCategory]||[]).length;
   const alreadyQueued=ropsQueuedItemsForCategory(category).length;
@@ -6083,7 +6097,7 @@ function ropsQueueCategoryFiles(category,fileList){
     }
   }
   accepted.forEach(file=>{
-    const item={file,renamed:ropsBuildFilename(file,storageCategory,offset,ropsCurrentChecklistDocs()),company:c.company,registry:c.registry,country:c.country,type:c.type,category,folder:ropsFolderName(c),uid:'q'+(++ropsQueueUidCounter)};
+    const item={file,renamed:ropsBuildFilename(file,storageCategory,offset,ropsCurrentChecklistDocs(),{short:c.short,num:c.num}),company:c.company,registry:c.registry,country:c.country,type:c.type,category,folder:ropsFolderName(c),uid:'q'+(++ropsQueueUidCounter)};
     ropsUploadQueue.push(item);
     offset++;
   });
@@ -6150,6 +6164,8 @@ document.getElementById('rops-country').addEventListener('change',ropsPopulateTy
 document.getElementById('rops-type').addEventListener('change',ropsOnTypeChange);
 document.getElementById('rops-company-name').addEventListener('input',ropsOnCompanyInput);
 document.getElementById('rops-master-company').addEventListener('input',ropsResetChecklistForContext);
+document.getElementById('rops-company-short').addEventListener('input',e=>{ e.target.value=ropsCleanShort(e.target.value); ropsResetChecklistForContext(); });
+document.getElementById('rops-company-num').addEventListener('input',e=>{ e.target.value=ropsCleanNum(e.target.value); ropsResetChecklistForContext(); });
 document.getElementById('rops-check-folder').addEventListener('click',ropsCheckExistingFolder);
 
 /* ---- Download the current company folder as a .zip ----
@@ -6651,6 +6667,8 @@ function ropsBulkRenderCompanies(){
         '<div class="grid">'+
           '<div><label>Company Name <span style="opacity:.65">(folder code, e.g. SIP)</span></label><input type="text" data-bulk-field="name" data-bulk-idx="'+c.idx+'" value="'+ropsEsc(c.name)+'"></div>'+
           '<div><label>Full company name <span style="opacity:.65">(shown on task)</span></label><input type="text" data-bulk-field="fullName" data-bulk-idx="'+c.idx+'" placeholder="e.g. Sun Island Power Sdn Bhd" value="'+ropsEsc(c.fullName||ropsFullNameFor(c.name))+'"></div>'+
+          '<div><label>Company Shortform <span style="opacity:.65">(3 capital letters, SF-02)</span></label><input type="text" maxlength="3" placeholder="e.g. TSE" style="text-transform:uppercase;" data-bulk-field="short" data-bulk-idx="'+c.idx+'" value="'+ropsEsc(c.short||'')+'"></div>'+
+          '<div><label>Numbering <span style="opacity:.65">(3 digits, SF-02)</span></label><input type="text" maxlength="3" inputmode="numeric" placeholder="e.g. 460" data-bulk-field="num" data-bulk-idx="'+c.idx+'" value="'+ropsEsc(c.num||'')+'"></div>'+
           '<div><label>Registry</label><select data-bulk-field="registry" data-bulk-idx="'+c.idx+'"'+(ropsBulkSharedMode?' disabled':'')+'><option value="">Select registry...</option><option value="I-REC"'+(c.registry==='I-REC'?' selected':'')+'>I-REC</option><option value="TIGR"'+(c.registry==='TIGR'?' selected':'')+'>TIGR</option></select></div>'+
           '<div><label>Country</label><select data-bulk-field="country" data-bulk-idx="'+c.idx+'"'+((!c.registry||ropsBulkSharedMode)?' disabled':'')+'>'+ropsBulkCountryOptionsHtml(c.registry,c.country)+'</select></div>'+
           '<div><label>Type</label><select data-bulk-field="type" data-bulk-idx="'+c.idx+'"'+((!(c.registry&&c.country)||ropsBulkSharedMode)?' disabled':'')+'>'+ropsBulkTypeOptionsHtml(c.registry,c.country,c.type)+'</select></div>'+
@@ -6677,6 +6695,14 @@ function ropsBulkRenderCompanies(){
   wrap.querySelectorAll('[data-bulk-field="fullName"]').forEach(inp=>inp.addEventListener('input',()=>{
     const c=ropsBulkCompanies.find(x=>x.idx===Number(inp.getAttribute('data-bulk-idx')));
     if(c) c.fullName=inp.value;
+  }));
+  wrap.querySelectorAll('[data-bulk-field="short"]').forEach(inp=>inp.addEventListener('input',()=>{
+    const c=ropsBulkCompanies.find(x=>x.idx===Number(inp.getAttribute('data-bulk-idx')));
+    inp.value=ropsCleanShort(inp.value); if(c) c.short=inp.value;
+  }));
+  wrap.querySelectorAll('[data-bulk-field="num"]').forEach(inp=>inp.addEventListener('input',()=>{
+    const c=ropsBulkCompanies.find(x=>x.idx===Number(inp.getAttribute('data-bulk-idx')));
+    inp.value=ropsCleanNum(inp.value); if(c) c.num=inp.value;
   }));
   wrap.querySelectorAll('[data-bulk-field="name"]').forEach(inp=>inp.addEventListener('input',()=>{
     const c=ropsBulkCompanies.find(x=>x.idx===Number(inp.getAttribute('data-bulk-idx')));
@@ -6790,6 +6816,10 @@ async function ropsBulkAddCompanyToQueue(idx){
     ropsShowStatus('rops-bulk-parse-status','Complete Company Name, Registry, Country and Type for "'+(company||'this company')+'" first.',false);
     return;
   }
+  if(!ropsCodeValid(c)){
+    ropsShowStatus('rops-bulk-parse-status','Enter Company Shortform (3 capital letters) and Numbering (3 digits) for "'+company+'" first.',false);
+    return;
+  }
   const fullName=String(c.fullName||ropsFullNameFor(company)||'').trim()||company;
   let folder=ropsFolderName({company,master,registry:c.registry,country:c.country,type:c.type});
   let existingFiles=[];
@@ -6824,7 +6854,7 @@ async function ropsBulkAddCompanyToQueue(idx){
   try{
     for(const e of entries){
       const blob=await e.fileMeta.entry.async('blob');
-      const renamed=ropsBuildFilename({name:e.fileMeta.name},ropsCategoryStorageName(e.category),e.offset,ropsBulkCompanyDocs(c));
+      const renamed=ropsBuildFilename({name:e.fileMeta.name},ropsCategoryStorageName(e.category),e.offset,ropsBulkCompanyDocs(c),{short:c.short,num:c.num});
       const fileObj=new File([blob], e.fileMeta.name, {type:blob.type||''});
       ropsBulkQueue.push({
         file:fileObj, renamed, company, companyFull:fullName, master, registry:c.registry, country:c.country, type:c.type,
