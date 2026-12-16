@@ -795,22 +795,51 @@ html.desk-nav-hidden .main-tabs#main-tabs{transform:translateX(-100%);visibility
   .sf2r-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary);margin:4px 0 8px;}
   .sf2r-legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px;border:1px solid #888;}
   #sf2r-print{display:none;}
+  /* SF-02 PDF: fixed A4 pages laid out like the Evident template (also used off screen to measure fit) */
+  #sf2r-print{width:210mm;color:#000;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  #sf2r-print .pg{position:relative;width:210mm;height:296.6mm;overflow:hidden;background:#fff;break-after:page;font-family:"Noto Sans",Tahoma,Arial,sans-serif;}
+  #sf2r-print .pg:last-child{break-after:auto;}
+  #sf2r-print .pg-logo{position:absolute;left:18mm;top:17.8mm;height:24.6mm;width:auto;}
+  #sf2r-print .pg-title{position:absolute;right:20.5mm;top:19.5mm;text-align:right;font:15pt/1.35 Calibri,Carlito,Arial,sans-serif;}
+  #sf2r-print .pg-title b{display:block;}
+  #sf2r-print .pg-side{position:absolute;left:9mm;top:148.5mm;transform:translate(-50%,-50%) rotate(-90deg);white-space:nowrap;font:bold 10.5pt Calibri,Carlito,Arial,sans-serif;}
+  #sf2r-print .pg-body{position:absolute;left:18mm;top:60.8mm;width:174mm;height:214mm;}
+  #sf2r-print .pg-curve{position:absolute;left:0;top:280.6mm;width:200.6mm;height:18mm;border-top:1.3mm solid #FED905;border-right:1.3mm solid #FED905;border-top-right-radius:6mm;}
+  #sf2r-print .pg-ver, #sf2r-print .pg-copy{position:absolute;top:285.5mm;font:10.5pt "Noto Sans",Tahoma,Arial,sans-serif;}
+  #sf2r-print .pg-ver{left:20.6mm;} #sf2r-print .pg-copy{left:76.8mm;}
+  #sf2r-print .sf2r-t{margin:0 0 8mm;font:10.5pt/1.55 "Noto Sans",Tahoma,Arial,sans-serif;color:#000;}
+  #sf2r-print .sf2r-t:last-child{margin-bottom:0;}
+  #sf2r-print .sf2r-t th, #sf2r-print .sf2r-t td{width:auto;padding:1mm 2mm;border:0.25mm solid #9f9d9d;}
+  #sf2r-print .sf2r-t td.sec{font:13pt/1.6 Calibri,Carlito,Arial,sans-serif;padding:1.5mm 2mm;border:0.25mm solid #9f9d9d;border-bottom:0.45mm solid #555;}
+  #sf2r-print .sf2r-t td.sec .num{display:inline-block;width:18mm;}
+  #sf2r-print .sf2r-t td.secsub, #sf2r-print .sf2r-t .sub{font-size:8.5pt;font-style:italic;}
+  #sf2r-print .sf2r-t td.para{font-size:9pt;line-height:1.5;}
+  #sf2r-print .sf2r-t td.para.sm{font-size:8.5pt;}
+  #sf2r-print .sf2r-t td.blank{height:9mm;}
+  #sf2r-print .sf2r-t tr.big td{height:54mm;}
+  #sf2r-print .sf2r-tick{border-bottom:0;padding:0;}
+  #sf2r-print .sf2r-t td{position:relative;} #sf2r-print .sf2r-date{display:flex;gap:0;position:absolute;inset:0;}
+  #sf2r-print .sf2r-date .v{flex:1;min-width:0;padding:1mm 2mm;border-left:0.25mm solid #9f9d9d;}
+  #sf2r-print .sf2r-date .v:first-child{border-left:0;}
+  #sf2r-print .sf2r-t td.box{padding:0;}
+  #sf2r-print .sf2r-t table.in{width:100%;border-collapse:collapse;table-layout:fixed;}
+  #sf2r-print .sf2r-t table.in td{border:0.25mm solid #9f9d9d;border-width:0.25mm 0 0 0.25mm;padding:1mm 2mm;height:6.5mm;vertical-align:top;}
+  #sf2r-print .sf2r-t table.in tr:first-child td{border-top:0;}
+  #sf2r-print .sf2r-t table.in td:first-child{border-left:0;}
+  #sf2r-print .sf2r-t table.in.tall tr + tr td{height:15mm;}
+  #sf2r-print .sf2r-t .sf2r-cap td{border:0.25mm solid #9f9d9d;height:8mm;padding:0;text-align:center;vertical-align:middle;}
+  #sf2r-print .sf2r-t .sf2r-cap td.cap-h{text-align:left;padding:0 2mm;border-top:0;border-left:0;}
+  #sf2r-print .sf2r-t .sf2r-cap td.cap-r{text-align:right;border-right:0;}
+  #sf2r-print .sf2r-t .sf2r-cap td.cap-dec{border-left:0.5mm solid #000;}
+  #sf2r-print .sf2r-t .sf2r-cap tr:last-child td{border-bottom:0;}
+  #sf2r-print .sf2r-t .sf2r-cap tr:last-child td:first-child{border-left:0;}
+  #sf2r-print .sf2r-t .sf2r-cap tr:last-child td:last-child{border-right:0;}
+  #sf2r-print .yn{display:inline-block;padding:0 1mm;border:0.45mm solid transparent;border-radius:50%;}
+  #sf2r-print .yn.on{border-color:#000;}
   @media print{
     body > *:not(#sf2r-print){display:none !important;}
     html,body{background:#fff !important;background-image:none !important;margin:0 !important;padding:0 !important;}
-    #sf2r-print{display:block !important;color:#000;}
-    #sf2r-print .sf2r-head{margin:0 0 3mm;}
-    #sf2r-print .sf2r-head img{height:20mm;}
-    #sf2r-print .sf2r-t thead td.ph, #sf2r-print .sf2r-t tfoot td.pf{border:0 !important;padding:0 !important;}
-    #sf2r-print .sf2r-t thead{display:table-header-group;} #sf2r-print .sf2r-t tfoot{display:table-footer-group;}
-    #sf2r-print .sf2r-side{font:bold 7pt Arial,sans-serif;text-align:center;margin-bottom:4mm;}
-    #sf2r-print .sf2r-foot{position:relative;height:9mm;font:9pt Arial,sans-serif;margin-top:3mm;}
-    #sf2r-print .sf2r-foot img{position:absolute;left:0;right:0;bottom:0;width:100%;height:3.5mm;}
-    #sf2r-print .sf2r-foot span{position:absolute;bottom:4.5mm;}
-    #sf2r-print .sf2r-t tr{break-inside:avoid;}
-    #sf2r-print .sf2r-t td.sec{break-after:avoid;}
-    #sf2r-print .sf2r-t td.secsub{break-after:avoid;}
-    #sf2r-print .sf2r-t .sec, #sf2r-print .sf2r-t .hl, #sf2r-print .sf2r-cap td{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+    #sf2r-print{display:block !important;}
   }
 
   .od-wrap{display:flex;flex-direction:column;gap:24px;}
@@ -8517,10 +8546,10 @@ const SF2_TEMPLATE_B64 = 'UEsDBBQAAAAIABCEkF2rIO6B+QEAAI0NAAATAAAAW0NvbnRlbnRfVH
       H('1.6', 'Verification Agent', 'Complete if required.') + R('Name of proposed Verification Agent', '(if not the Issuer)', T('verifier')) +
       H('1.7', 'Additional Information', 'Please use this field to provide any further information you feel relevant to this registration') + '<tr><td colspan="2">' + (edit ? T('additional', { area:1, rows:4 }) : '<span class="v">' + esc(f.additional) + '</span>') + '</td></tr>' +
       H('1.8', 'Confirmation Signature', 'Complete all fields.') +
-      '<tr><td colspan="2" class="para">By submitting this form I confirm acceptance of Evident’s Privacy Policy, as published on https://evident.global/privacy and any such policies as published by the responsible Issuer.<br><br>I acknowledge and agree that the information provided will be used by Evident for the purpose of providing services relating to IREC Electricity certificates and that Evident may share this information with other organisations as may be necessary for the provision of these services.</td></tr>' + sig.replace('<td class="blank"></td></tr><tr><th>Date', '<td class="blank">' + esc(f.signName || '') + '</td></tr><tr><th>Date') +
+      '<tr><td colspan="2" class="para">By submitting this form I confirm acceptance of Evident’s Privacy Policy, as published on https://evident.global/privacy and any such policies as published by the responsible Issuer.<br><br>I acknowledge and agree that the information provided will be used by Evident for the purpose of providing services relating to I-REC Electricity certificates and that Evident may share this information with other organisations as may be necessary for the provision of these services.</td></tr>' + sig.replace('<td class="blank"></td></tr><tr><th>Date', '<td class="blank">' + esc(f.signName || '') + '</td></tr><tr><th>Date') +
       H('1.9', 'SF-02A: Registrant’s Declaration', '') +
       '<tr><td colspan="2" class="para sm"><i>If not submitted with ' + esc(cur.company) + ': Production Facility Registration, for example if all registration data is submitted via an online form, this Registrant’s Declaration should be copied onto the Registrant’s headed paper, completed and signed by an authorised representative of the Registrant. It can be scanned and submitted electronically to the Issuer. An Issuer may accept a company stamp as an alternative to an authorised representative’s signature. Text within [square brackets] should be replaced with the appropriate content.</i></td></tr>' +
-      '<tr><td colspan="2" class="para">On behalf of the Registrant, <b id="sf2r-orgdecl">' + esc(f.orgName || '[insert Registrant organisation name here]') + '</b>, I agree to be subject to the IREC Code for Electricity and warrant that the information contained in this application is truthful and exhaustive.<br><br>Any planned changes concerning the information given in this form will be announced in advance to the Facility Verifier (if any) and the Issuer. Any unplanned changes will be reported to the Facility Verifier (if any) and the Issuer at the first possible occasion.<br><br>The Production Facility Owner and the Registrant as their agent accept the possibility of unannounced control and auditing visits to their own premises and/or the premises of the Production Facility, as prescribed in the IREC Code for Electricity.<br><br>I confirm that all necessary permissions of the Production Facility Owner have been granted to the Registrant and we therefore undertake that, for the same units of electrical energy, our organisation will not receive or apply for any certificates or other instruments representing the associated renewable or carbon attributes or the calculated displacement (‘offset’) of these attributes from the electricity production. We also, to the best of our knowledge, have the right to separate renewable attributes from the associated physical electricity generation and are not required by legislation or contract to retain these attributes for any reason.</td></tr>' + sig +
+      '<tr><td colspan="2" class="para">On behalf of the Registrant, <b id="sf2r-orgdecl">' + esc(f.orgName || '[insert Registrant organisation name here]') + '</b>, I agree to be subject to the I-REC Code for Electricity and warrant that the information contained in this application is truthful and exhaustive.<br><br>Any planned changes concerning the information given in this form will be announced in advance to the Facility Verifier (if any) and the Issuer. Any unplanned changes will be reported to the Facility Verifier (if any) and the Issuer at the first possible occasion.<br><br>The Production Facility Owner and the Registrant as their agent accept the possibility of unannounced control and auditing visits to their own premises and/or the premises of the Production Facility, as prescribed in the I-REC Code for Electricity.<br><br>I confirm that all necessary permissions of the Production Facility Owner have been granted to the Registrant and we therefore undertake that, for the same units of electrical energy, our organisation will not receive or apply for any certificates or other instruments representing the associated renewable or carbon attributes or the calculated displacement (‘offset’) of these attributes from the electricity production. We also, to the best of our knowledge, have the right to separate renewable attributes from the associated physical electricity generation and are not required by legislation or contract to retain these attributes for any reason.</td></tr>' + sig +
       '</table>';
   }
   function runHead(){ return '<div class="sf2r-head"><img src="' + LOGO + '" alt=""><div><b>Evident. I-REC Code for Electricity</b><br>' + esc(cur.company) + ': Production Facility Registration</div></div>'; }
@@ -8555,15 +8584,71 @@ const SF2_TEMPLATE_B64 = 'UEsDBBQAAAAIABCEkF2rIO6B+QEAAI0NAAATAAAAW0NvbnRlbnRfVH
     }catch(e){ console.error(e); ropsShowStatus('sf2r-action-status', 'Save failed: ' + e.message, false); }
     finally{ b.disabled = false; }
   }
+  function printPages(){
+    const tmp = document.createElement('div'); tmp.innerHTML = renderForm(false);
+    const rows = Array.from(tmp.querySelector('table.sf2r-t').rows);
+    const PAGE = { '1.1':0, '1.2':0, '1.3':1, '1.4':2, '1.5':2, '1.6':3, '1.7':3, '1.8':3, '1.9':4 };
+    const LABEL = { '1.1':28, '1.2':28, '1.3':34, '1.4':28, '1.5':56, '1.6':44, '1.7':28, '1.8':28, '1.9':28 };
+    const pages = [[], [], [], [], []]; let body = null;
+    rows.forEach(tr=>{
+      const head = tr.querySelector(':scope > td.sec');
+      if(head){
+        const num = head.textContent.trim().slice(0, 3);
+        head.innerHTML = '<span class="num">' + num + '</span>' + head.innerHTML.replace(num, '').trim();
+        const t = document.createElement('table'); t.className = 'sf2r-t';
+        t.innerHTML = '<colgroup><col style="width:' + LABEL[num] + '%"><col></colgroup><tbody></tbody>';
+        body = t.tBodies[0]; pages[PAGE[num]].push(t);
+        if(num === '1.7') t.dataset.big = '1';
+      }
+      body.appendChild(tr);
+    });
+    pages.forEach(list=>list.forEach(t=>{
+      if(t.dataset.big) t.rows[t.rows.length - 1].className = 'big';
+      Array.from(t.rows).forEach(tr=>{
+        const th = tr.cells[0], td = tr.cells[1]; if(!td || th.tagName !== 'TH') return;
+        const label = th.textContent, v = td.querySelector('.v');
+        if(label.indexOf('Submitter status') === 0 && v){
+          v.outerHTML = '<span style="float:right"><span class="yn' + (f.submitterOwner === 'Yes' ? ' on' : '') + '">Yes</span>/<span class="yn' + (f.submitterOwner === 'No' ? ' on' : '') + '">No</span></span>';
+        } else if(v && !v.textContent){
+          if(label.indexOf('Expected form of volume') === 0) v.textContent = 'Metering data / Contract sales invoice / Other';
+          else if(label.indexOf('Has the Production Facility ever') === 0) v.textContent = 'No / Investment / Production';
+          else if(label.indexOf('Auxiliary/standby') === 0) v.textContent = 'Yes/No';
+        }
+      });
+    }));
+    /* boxed cells as in the template */
+    const inner = (cells, widths) => '<table class="in"><colgroup>' + widths.map(w=>'<col' + (w ? ' style="width:' + w + '"' : '') + '>').join('') + '</colgroup>' + cells.map(r=>'<tr>' + r.map(c=>'<td>' + c + '</td>').join('') + '</tr>').join('') + '</table>';
+    const boxed = (td, html) => { td.className = 'box'; td.innerHTML = html; };
+    pages.forEach(list=>list.forEach(t=>Array.from(t.rows).forEach(tr=>{
+      const th = tr.cells[0], td = tr.cells[1]; if(!td || th.tagName !== 'TH') return;
+      const label = th.textContent;
+      if(label.indexOf('Registration type') === 0) boxed(td, inner([['New', f.regNew ? 'X' : ''], ['Change of details', f.regChange ? 'X' : '']], ['30%', '']));
+      else if(label.indexOf('Installed capacity') === 0) td.className = 'box';
+      else if(label.indexOf('Fuel – Code') === 0 || label.indexOf('Technology – Code') === 0){
+        const fuel = label.indexOf('Fuel') === 0;
+        th.innerHTML = th.innerHTML.replace(' – Code', '');
+        boxed(td, inner([['<b>Code</b>', '<b>Description</b>'], [esc(fuel ? f.fuelCode : f.techCode), esc(fuel ? f.fuelDesc : f.techDesc)]], ['24%', '']));
+        if(fuel) td.querySelector('table').classList.add('tall');
+        const next = tr.nextElementSibling; if(next) next.remove();
+      }
+    })));
+    const head = '<img class="pg-logo" src="' + LOGO + '" alt=""><div class="pg-title"><b>Evident. I-REC Code for Electricity</b>' + esc(cur.company) + ': Production Facility Registration</div>' +
+      '<div class="pg-side">--- THIS FORM MUST BE SUBMITTED THROUGH THE EVIDENT REGISTRY---</div>';
+    const foot = '<div class="pg-curve"></div><span class="pg-ver">Version: 1.2</span><span class="pg-copy">Copyright © Evident Ev Limited</span>';
+    return pages.map(list=>'<div class="pg">' + head + '<div class="pg-body"><div class="pg-fit">' + list.map(t=>t.outerHTML).join('') + '</div></div>' + foot + '</div>').join('');
+  }
   function printPdf(){
     if(!cur) return;
     const old = $('sf2r-print'); if(old) old.remove();
     const el = document.createElement('div'); el.id = 'sf2r-print';
-    const tbl = renderForm(false).replace('<table class="sf2r-t">', '<table class="sf2r-t"><thead><tr><td colspan="2" class="ph">' + runHead() + '<div class="sf2r-side">--- THIS FORM MUST BE SUBMITTED THROUGH THE EVIDENT REGISTRY ---</div></td></tr></thead><tfoot><tr><td colspan="2" class="pf"><div class="sf2r-foot"><img src="' + FOOT + '" alt=""><span style="left:4mm;">Version: 1.2</span><span style="left:42%;">Copyright © Evident Ev Limited</span></div></td></tr></tfoot><tbody>').replace(/<\/table>$/, '</tbody></table>');
-    el.innerHTML = '<div class="sf2r-sheet">' + tbl + '</div>';
+    el.innerHTML = printPages();
     document.body.appendChild(el);
+    /* long answers: shrink that page's content so it never spills over the footer */
+    el.style.cssText = 'display:block;position:absolute;left:-10000px;top:0;';
+    el.querySelectorAll('.pg-body').forEach(b=>{ const c = b.firstChild; for(let z = 0.97; c.getBoundingClientRect().height > b.clientHeight && z >= 0.6; z -= 0.03) c.style.zoom = z; });
+    el.style.cssText = '';
     const pageCss = document.createElement('style'); pageCss.id = 'sf2r-page-style';
-    pageCss.textContent = '@page{size:A4;margin:10mm 14mm 14mm 14mm;@bottom-right{content:"Page " counter(page) "/" counter(pages);font:9pt Arial,sans-serif;color:#000;}}';
+    pageCss.textContent = '@page{size:A4;margin:0;}';
     document.head.appendChild(pageCss);
     const title = document.title; document.title = 'SF-02 Production Facility Registration - ' + cur.company;
     const done = ()=>{ window.removeEventListener('afterprint', done); document.title = title; el.remove(); pageCss.remove(); };
