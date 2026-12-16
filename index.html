@@ -834,6 +834,17 @@ html.desk-nav-hidden .main-tabs#main-tabs{transform:translateX(-100%);visibility
   #sf2r-print .sf2r-t .sf2r-cap tr:last-child td{border-bottom:0;}
   #sf2r-print .sf2r-t .sf2r-cap tr:last-child td:first-child{border-left:0;}
   #sf2r-print .sf2r-t .sf2r-cap tr:last-child td:last-child{border-right:0;}
+  /* one line per edge: the PDF capture draws collapsed borders twice */
+  #sf2r-print .sf2r-t{border-collapse:separate;border-spacing:0;border:0;border-top:0.25mm solid #9f9d9d;border-left:0.25mm solid #9f9d9d;}
+  #sf2r-print .sf2r-t > tbody > tr > th, #sf2r-print .sf2r-t > tbody > tr > td{border-width:0 0.25mm 0.25mm 0;}
+  #sf2r-print .sf2r-t > tbody > tr > td.sec{border-width:0 0.25mm 0.45mm 0;}
+  #sf2r-print .sf2r-t > tbody > tr > td.box{padding:0;}
+  #sf2r-print .sf2r-t table.in, #sf2r-print .sf2r-t table.sf2r-cap{border-collapse:separate;border-spacing:0;}
+  #sf2r-print .sf2r-t .sf2r-cap td{border-width:0 0.25mm 0.25mm 0;}
+  #sf2r-print .sf2r-t .sf2r-cap tr:last-child td{border-bottom:0;}
+  #sf2r-print .sf2r-t .sf2r-cap tr:last-child td:last-child{border-right:0;}
+  #sf2r-print .sf2r-t .sf2r-cap tr:last-child td.cap-dec{border-left:0.5mm solid #000;}
+  #sf2r-print .sf2r-t .sf2r-cap td.cap-h{border-left:0;}
   #sf2r-print .yn{display:inline-block;padding:0 1mm;border:0.45mm solid transparent;border-radius:50%;}
   #sf2r-print .yn.on{border-color:#000;}
   @media print{
@@ -8588,7 +8599,7 @@ const SF2_TEMPLATE_B64 = 'UEsDBBQAAAAIABCEkF2rIO6B+QEAAI0NAAATAAAAW0NvbnRlbnRfVH
     const tmp = document.createElement('div'); tmp.innerHTML = renderForm(false);
     const rows = Array.from(tmp.querySelector('table.sf2r-t').rows);
     const PAGE = { '1.1':0, '1.2':0, '1.3':1, '1.4':2, '1.5':2, '1.6':3, '1.7':3, '1.8':3, '1.9':4 };
-    const LABEL = { '1.1':28, '1.2':28, '1.3':34, '1.4':28, '1.5':56, '1.6':44, '1.7':28, '1.8':28, '1.9':28 };
+    const LABEL = { '1.1':28, '1.2':28, '1.3':34, '1.4':28, '1.5':56, '1.6':44, '1.7':28, '1.8':33, '1.9':33 };
     const pages = [[], [], [], [], []]; let body = null;
     rows.forEach(tr=>{
       const head = tr.querySelector(':scope > td.sec');
@@ -8637,23 +8648,43 @@ const SF2_TEMPLATE_B64 = 'UEsDBBQAAAAIABCEkF2rIO6B+QEAAI0NAAATAAAAW0NvbnRlbnRfVH
     const foot = '<div class="pg-curve"></div><span class="pg-ver">Version: 1.2</span><span class="pg-copy">Copyright © Evident Ev Limited</span>';
     return pages.map(list=>'<div class="pg">' + head + '<div class="pg-body"><div class="pg-fit">' + list.map(t=>t.outerHTML).join('') + '</div></div>' + foot + '</div>').join('');
   }
-  function printPdf(){
-    if(!cur) return;
-    const old = $('sf2r-print'); if(old) old.remove();
-    const el = document.createElement('div'); el.id = 'sf2r-print';
-    el.innerHTML = printPages();
-    document.body.appendChild(el);
-    /* long answers: shrink that page's content so it never spills over the footer */
-    el.style.cssText = 'display:block;position:absolute;left:-10000px;top:0;';
-    el.querySelectorAll('.pg-body').forEach(b=>{ const c = b.firstChild; for(let z = 0.97; c.getBoundingClientRect().height > b.clientHeight && z >= 0.6; z -= 0.03) c.style.zoom = z; });
-    el.style.cssText = '';
-    const pageCss = document.createElement('style'); pageCss.id = 'sf2r-page-style';
-    pageCss.textContent = '@page{size:A4;margin:0;}';
-    document.head.appendChild(pageCss);
-    const title = document.title; document.title = 'SF-02 Production Facility Registration - ' + cur.company;
-    const done = ()=>{ window.removeEventListener('afterprint', done); document.title = title; el.remove(); pageCss.remove(); };
-    window.addEventListener('afterprint', done);
-    setTimeout(()=>window.print(), 50);
+  /* Save PDF downloads the file directly (no print window, so no printer or paper-size settings can change the layout) */
+  const PDF_LIBS = ['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'];
+  function loadScript(src){
+    return new Promise((ok, bad)=>{ if(document.querySelector('script[data-lib="' + src + '"][data-ready]')) return ok();
+      const el = document.createElement('script'); el.src = src; el.dataset.lib = src;
+      el.onload = ()=>{ el.dataset.ready = '1'; ok(); }; el.onerror = ()=>{ el.remove(); bad(new Error('Could not load the PDF tool. Check the internet connection and try again.')); };
+      document.head.appendChild(el); });
+  }
+  async function printPdf(){
+    if(!cur) return; const btn = $('sf2r-pdf-btn'); btn.disabled = true;
+    let el = null;
+    try{
+      ropsShowStatus('sf2r-action-status', 'Creating the PDF…', true);
+      for(const src of PDF_LIBS) await loadScript(src);
+      el = document.createElement('div'); el.id = 'sf2r-print';
+      el.innerHTML = printPages();
+      el.style.cssText = 'display:block;position:absolute;left:-10000px;top:0;';
+      document.body.appendChild(el);
+      await Promise.all(Array.from(el.querySelectorAll('img')).map(i=>i.decode().catch(()=>{})));
+      /* the PDF capture cannot draw the SVG logo itself, so turn it into a picture first */
+      for(const img of Array.from(el.querySelectorAll('img.pg-logo'))){
+        const c = document.createElement('canvas'); c.width = img.offsetWidth * 4; c.height = img.offsetHeight * 4;
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); img.src = c.toDataURL('image/png'); await img.decode();
+      }
+      /* long answers: smaller text on that page so it never spills over the footer */
+      el.querySelectorAll('.pg-body').forEach(b=>{ const c = b.firstChild; for(let pt = 10; c.offsetHeight > b.clientHeight && pt >= 7; pt -= 0.5) c.querySelectorAll('table.sf2r-t').forEach(t=>{ t.style.fontSize = pt + 'pt'; }); });
+      const pdf = new window.jspdf.jsPDF({ unit:'mm', format:'a4', compress:true });
+      const pages = el.querySelectorAll('.pg');
+      for(let i = 0; i < pages.length; i++){
+        const canvas = await window.html2canvas(pages[i], { scale:2.5, backgroundColor:'#ffffff', logging:false });
+        if(i) pdf.addPage();
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
+      }
+      pdf.save('SF-02 Production Facility Registration - ' + odSafeName(cur.company) + '.pdf');
+      ropsShowStatus('sf2r-action-status', 'PDF downloaded.', true);
+    }catch(e){ console.error(e); ropsShowStatus('sf2r-action-status', 'PDF failed: ' + e.message, false); }
+    finally{ if(el) el.remove(); btn.disabled = false; }
   }
   function docxValues(){
     const d = capDigits(f.cap), v = {
