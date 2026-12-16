@@ -8251,6 +8251,7 @@ const SF2_TEMPLATE_B64 = 'UEsDBBQAAAAIAAAAIQCrIO6B+gEAAI0NAAATAAAAW0NvbnRlbnRfVH
     country:  n => n === 'device country' || (n.includes('device') && n.includes('country')),
     lat:      n => n.includes('latitude'),
     lon:      n => n.includes('longitude'),
+    coord:    n => n === 'coordinate' || n === 'coordinates',
     cap:      n => n.includes('capacity') && n.includes('mwac'),
     cod:      n => n === 'cod' || /(^|[^a-z])cod([^a-z]|$)/.test(n),
     rec:      n => n.includes('rec issuance start') || (n.includes('issuance') && n.includes('start'))
@@ -8270,7 +8271,9 @@ const SF2_TEMPLATE_B64 = 'UEsDBBQAAAAIAAAAIQCrIO6B+gEAAI0NAAATAAAAW0NvbnRlbnRfVH
     const cols = await graphFetchAll('/sites/' + siteId + '/lists/' + id + '/columns?$top=500');
     const items = await graphFetchAll('/sites/' + siteId + '/lists/' + id + '/items?$expand=fields&$top=999');
     const map = {}, missing = [];
-    Object.keys(SPECS).forEach(k=>{ const c = cols.find(c=>SPECS[k](norm(c.displayName))); if(c) map[k] = c; else missing.push(SPEC_LABEL[k]); });
+    Object.keys(SPECS).forEach(k=>{ const c = cols.find(c=>SPECS[k](norm(c.displayName))); if(c) map[k] = c; else if(k !== 'coord') missing.push(SPEC_LABEL[k]); });
+    /* A single "Coordinate" column ("lat, lon") stands in for separate latitude / longitude columns */
+    if(map.coord) [SPEC_LABEL.lat, SPEC_LABEL.lon].forEach(label=>{ const i = missing.indexOf(label); if(i > -1) missing.splice(i, 1); });
     model = { cols:map, missing, items, columnNames:cols.filter(c=>!c.hidden).map(c=>c.displayName) };
     return model;
   }
@@ -8292,6 +8295,10 @@ const SF2_TEMPLATE_B64 = 'UEsDBBQAAAAIAAAAIQCrIO6B+gEAAI0NAAATAAAAW0NvbnRlbnRfVH
     return null;
   }
   function fmtCoord(v){ const n = Number(String(v).replace(/[^0-9.+-]/g, '')); return (v !== '' && isFinite(n)) ? n.toFixed(6) : String(v || ''); }
+  function splitCoord(v){            /* "3.1390, 101.6869" -> ['3.1390','101.6869']; anything else -> ['',''] */
+    const m = String(v).trim().match(/^\(?\s*([+-]?\d+(?:\.\d+)?)\s*[,;\s]\s*([+-]?\d+(?:\.\d+)?)\s*\)?$/);
+    return m && Math.abs(Number(m[1])) <= 90 && Math.abs(Number(m[2])) <= 180 ? [m[1], m[2]] : ['', ''];
+  }
   function fmtCap(v){ const n = Number(String(v).replace(/[^0-9.+-]/g, '')); if(v === '' || !isFinite(n)) return String(v || ''); return String(Number(n.toFixed(6))); }
   function findMatches(mdl, req){
     const me = ropsNormCompany(req.company), exact = [], similar = [];
@@ -8314,7 +8321,8 @@ const SF2_TEMPLATE_B64 = 'UEsDBBQAAAAIAAAAIQCrIO6B+gEAAI0NAAATAAAAW0NvbnRlbnRfVH
     const g = k => fv(it.fields, model.cols[k]);
     const st = g('status'); f.statusRaw = st;
     f.regNew = /\bnew\b/i.test(st); f.regChange = !f.regNew && /(chang|modif|updat|exist)/i.test(st);
-    f.facAddr = g('address'); f.facCountry = g('country'); f.lat = fmtCoord(g('lat')); f.lon = fmtCoord(g('lon')); f.cap = fmtCap(g('cap'));
+    f.facAddr = g('address'); f.facCountry = g('country'); const xy = splitCoord(g('coord'));
+    f.lat = fmtCoord(g('lat') || xy[0]); f.lon = fmtCoord(g('lon') || xy[1]); f.cap = fmtCap(g('cap'));
     const cod = parseDate(it.fields[model.cols.cod && model.cols.cod.name]); f.codD = cod ? cod.d : ''; f.codM = cod ? cod.m : ''; f.codY = cod ? cod.y : '';
     const rec = parseDate(it.fields[model.cols.rec && model.cols.rec.name]); f.effD = rec ? rec.d : ''; f.effM = rec ? rec.m : ''; f.effY = rec ? rec.y : '';
   }
