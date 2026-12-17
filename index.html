@@ -775,7 +775,8 @@ html.desk-nav-hidden .main-tabs#main-tabs{transform:translateX(-100%);visibility
   .sf2r-t .hl{background:none;}
   .sf2r-t .red{color:#000;}
   .sf2r-form-wrap .sf2r-in{width:100%;box-sizing:border-box;font:inherit;border:1px solid #c4c4c4;border-radius:4px;padding:4px 6px;background:#fff;color:#000;min-height:0;}
-  .sf2r-form-wrap .sf2r-in.auto{background:#e6efff;border-color:#8fb0ef;}
+  .sf2r-form-wrap .sf2r-in{background:#ffe066 !important;border:2px solid #b45309 !important;color:#000 !important;}
+  .sf2r-form-wrap .sf2r-in.auto{background:#9cc3ff !important;border-color:#1d4ed8 !important;}
   .sf2r-form-wrap .sf2r-in.own{}
   .sf2r-form-wrap textarea.sf2r-in{resize:vertical;min-height:0;line-height:1.35;}
   .sf2r-form-wrap select.sf2r-in{width:auto;min-width:160px;}
@@ -793,7 +794,9 @@ html.desk-nav-hidden .main-tabs#main-tabs{transform:translateX(-100%);visibility
   .sf2r-t .v{white-space:pre-wrap;}
   .sf2r-form-wrap .sf2r-in::placeholder{color:#000;}
   .sf2r-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary);margin:4px 0 8px;}
-  .sf2r-legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px;border:1px solid #888;}
+  .sf2r-legend span{padding:4px 10px;border-radius:4px;border:2px solid;color:#000;font-weight:700;cursor:default;}
+  .sf2r-legend .k-auto{background:#9cc3ff;border-color:#1d4ed8;}
+  .sf2r-legend .k-admin{background:#ffe066;border-color:#b45309;}
   #sf2r-print{display:none;}
   /* SF-02 PDF: fixed A4 pages laid out like the Evident template (also used off screen to measure fit) */
   #sf2r-print{width:210mm;color:#000;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
@@ -1367,7 +1370,7 @@ html.desk-nav-hidden .main-tabs#main-tabs{transform:translateX(-100%);visibility
         <div class="rops-actions"><button type="button" class="secondary small-btn" id="sf2r-repull-btn">Re-pull from list</button></div>
       </div>
       <div class="od-section-title" style="margin-top:4px;"><span class="od-step">2</span>Complete the form</div>
-      <div class="sf2r-legend"><span><i style="background:#e6efff;border-color:#8fb0ef;"></i>Filled from the SharePoint list</span><span><i style="background:#fff;"></i>Admin to complete</span></div>
+      <div class="sf2r-legend"><span class="k-auto">Blue = filled from the SharePoint list</span><span class="k-admin">Yellow = admin to check or complete</span></div>
       <div class="sf2r-form-wrap" id="sf2r-form"></div>
       <div class="rops-actions">
         <button type="button" id="sf2r-save-btn">Save progress</button>
