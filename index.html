@@ -1809,7 +1809,7 @@ html.desk-nav-hidden .main-tabs#main-tabs{transform:translateX(-100%);visibility
         Important Reason   Multiple lines of text (required when Important is Yes; shown to everyone in important task views)
         Request Type       Choice: Outright Purchase, Self Manage, Proceeds Share,
                                     Inventory, Stock-In (T), Stock-Out (T), Stock-Out (R),
-                                    BD Adhoc Request, LHDN Stamping
+                                    BD Adhoc Request, LHDN Stamping, Mid Office
                             (required — must match REQUEST_TYPES below exactly)
         Task               Choice: I-REC Registration, TIGR Registration, Generation Data,
                                     RECs Issuances, Matching, Request Redemption Information,
@@ -1974,8 +1974,14 @@ const STATUS_MANAGE_OPTIONS = [
 const REQUEST_TYPES = [
   "Outright Purchase", "Self Manage", "Proceeds Share", "Inventory",
   "Stock-In (T)", "Stock-Out (T)", "Stock-Out (R)",
-  "BD Adhoc Request", "LHDN Stamping",
+  "BD Adhoc Request", "LHDN Stamping", "Mid Office",
 ];
+
+/* Request types that skip the Super Admin assign queue: a new request of one
+   of these types is assigned to the listed person as soon as it is submitted. */
+const AUTO_ASSIGN_BY_REQUEST_TYPE = {
+  "Mid Office": "fengyuan.chong@saxonrenewables.com"
+};
 (function populateRequestTypeDropdown(){
   const sel = document.getElementById('nt-request-type');
   sel.innerHTML = '<option value="">Select…</option>' +
@@ -3512,6 +3518,8 @@ document.getElementById('submit-task-btn').addEventListener('click', async ()=>{
     if(!directAssignDeadline){ errEl.textContent = 'Set a deadline for this task.'; errEl.style.display = 'block'; return; }
   }
 
+  const autoAssignEmail = directAssignOn ? '' : (AUTO_ASSIGN_BY_REQUEST_TYPE[requestType] || '');
+
   const title = requestType + ' - ' + task;
   const btn = document.getElementById('submit-task-btn');
   btn.disabled = true;
@@ -3540,6 +3548,15 @@ document.getElementById('submit-task-btn').addEventListener('click', async ()=>{
       payload['Assigned Date'] = nowIso;
       payload['Priority'] = directAssignPriority;
       payload['Deadline'] = dateInputToIso(directAssignDeadline);
+    }
+    if(autoAssignEmail){
+      payload['Assigned To'] = autoAssignEmail;
+      payload['Assigned To Email'] = autoAssignEmail;
+      payload['Assigned By'] = currentAccount.username;
+      payload['Assigned Date'] = nowIso;
+      payload['Deadline'] = dateInputToIso(requestedDeadline);
+      // There is no assign step to review an Important request, so keep the tick.
+      payload['Important'] = importantOn;
     }
     const created = await createListItem(MAIN_LIST_NAME, payload);
     const newTaskNumber = await assignTaskNumberToItem(created.id);
@@ -3585,13 +3602,13 @@ document.getElementById('submit-task-btn').addEventListener('click', async ()=>{
     const resetTopAnchor = document.getElementById('nt-request-task-anchor');
     if(resetRow && resetTopAnchor) resetTopAnchor.parentNode.insertBefore(resetRow, resetTopAnchor.nextSibling);
     await loadAllData();
-    setStatus((directAssignOn ? 'Task sent to ' + directAssignEmail + '.' : 'Request submitted successfully.') + attachmentWarning);
-    if(directAssignOn){
+    setStatus((directAssignOn ? 'Task sent to ' + directAssignEmail + '.' : autoAssignEmail ? 'Request submitted and assigned to ' + autoAssignEmail + '.' : 'Request submitted successfully.') + attachmentWarning);
+    if(directAssignOn || autoAssignEmail){
       const v = taskById(created.id);
       if(v){
-        notifyTaskAssigned(v, directAssignEmail).catch(e=>{
+        notifyTaskAssigned(v, directAssignEmail || autoAssignEmail).catch(e=>{
           console.error('Notify task assigned failed', e);
-          setStatus('Task sent, but the email notification could not be sent.');
+          setStatus('Task saved, but the email notification could not be sent.');
         });
       }
     }else{
